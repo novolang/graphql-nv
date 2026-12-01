@@ -5,6 +5,16 @@ All notable changes to graphql-nv are recorded here. The format is
 package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 with the pre-1.0 rule that a breaking change bumps the MINOR number.
 
+## 0.1.1 — 2026-12-02
+
+### Changed
+
+- `novo pkg build` prints no warning.  The 35 calls of the lexer's `advance`
+  write the cursor as `var`, the marker a call carries where the callee's
+  writes reach the caller (E2050).  No signature or answer changes.
+- The lock takes form-nv 0.1.3 and mime-nv 0.1.2, the releases the range
+  `^0.1.1` and `^0.1.0` admit.
+
 ## 0.1.0 — 2026-11-03
 
 ### Changed

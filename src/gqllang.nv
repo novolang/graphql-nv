@@ -268,10 +268,10 @@ fn skip_ignored(var l: Lex)
     while not done
         let c = ch_here(l)
         if c == " " or c == "\t" or c == "\n" or c == "\r" or c == "," or c == "\u{feff}"
-            advance(l)
+            advance(var l)
         elif c == "#"
             while ch_here(l) != "" and ch_here(l) != "\n"
-                advance(l)
+                advance(var l)
         else
             done = true
 
@@ -298,7 +298,7 @@ fn lex_name(var l: Lex, line: Int, col: Int) -> Tok
     var parts: [Str] = []
     while is_name_char(ch_here(l))
         parts = list.push(parts, ch_here(l))
-        advance(l)
+        advance(var l)
     Tok { kind: "name", text: str.join(parts, ""), line: line, col: col }
 
 // A number, consuming it: an `Int` unless it has a fraction or an
@@ -308,37 +308,37 @@ fn lex_number(var l: Lex, line: Int, col: Int) -> Tok
     var is_float = false
     if ch_here(l) == "-"
         parts = list.push(parts, "-")
-        advance(l)
+        advance(var l)
     if ch_here(l) == "0" and is_digit_char(ch_at(l, l.i + 1))
         lex_fail(var l, "a number may not be written with a leading zero")
     while is_digit_char(ch_here(l))
         parts = list.push(parts, ch_here(l))
-        advance(l)
+        advance(var l)
     if ch_here(l) == "." and is_digit_char(ch_at(l, l.i + 1))
         is_float = true
         parts = list.push(parts, ".")
-        advance(l)
+        advance(var l)
         while is_digit_char(ch_here(l))
             parts = list.push(parts, ch_here(l))
-            advance(l)
+            advance(var l)
     let e = ch_here(l)
     if e == "e" or e == "E"
         if is_digit_char(ch_at(l, l.i + 1))
             is_float = true
             parts = list.push(parts, e)
-            advance(l)
+            advance(var l)
             while is_digit_char(ch_here(l))
                 parts = list.push(parts, ch_here(l))
-                advance(l)
+                advance(var l)
         elif (ch_at(l, l.i + 1) == "+" or ch_at(l, l.i + 1) == "-") and is_digit_char(ch_at(l, l.i + 2))
             is_float = true
             parts = list.push(parts, e)
             parts = list.push(parts, ch_at(l, l.i + 1))
-            advance(l)
-            advance(l)
+            advance(var l)
+            advance(var l)
             while is_digit_char(ch_here(l))
                 parts = list.push(parts, ch_here(l))
-                advance(l)
+                advance(var l)
     if is_name_start(ch_here(l)) or ch_here(l) == "."
         lex_fail(var l, "a number may not be followed by a name or a dot")
     if is_float
@@ -350,12 +350,12 @@ fn lex_number(var l: Lex, line: Int, col: Int) -> Tok
 fn lex_punct(var l: Lex, line: Int, col: Int) -> Tok
     let c = ch_here(l)
     if c == "." and ch_at(l, l.i + 1) == "." and ch_at(l, l.i + 2) == "."
-        advance(l)
-        advance(l)
-        advance(l)
+        advance(var l)
+        advance(var l)
+        advance(var l)
         return Tok { kind: "punct", text: "...", line: line, col: col }
     if str.contains("!$&():=@[]{|}", c)
-        advance(l)
+        advance(var l)
         return Tok { kind: "punct", text: c, line: line, col: col }
     lex_fail(var l, "a character that cannot start a token")
     Tok { kind: "punct", text: "", line: line, col: col }
@@ -370,7 +370,7 @@ fn lex_string(var l: Lex, line: Int, col: Int) -> Tok
 // token's text is the value the client meant rather than the source
 // that spells it.
 fn lex_plain_string(var l: Lex, line: Int, col: Int) -> Tok
-    advance(l)
+    advance(var l)
     var parts: [Str] = []
     var closed = false
     while not closed and l.fault == None
@@ -378,21 +378,21 @@ fn lex_plain_string(var l: Lex, line: Int, col: Int) -> Tok
         match c
             ""             => lex_fail(var l, "a string that runs to the end of the document")
             _ if c == "\"" =>
-                advance(l)
+                advance(var l)
                 closed = true
             "\n"           => lex_fail(var l, "a line break inside a string")
             "\\"           =>
-                advance(l)
+                advance(var l)
                 parts = list.push(parts, lex_escape(var l))
             _              =>
                 parts = list.push(parts, c)
-                advance(l)
+                advance(var l)
     Tok { kind: "string", text: str.join(parts, ""), line: line, col: col }
 
 // One escape's value, the backslash already consumed.
 fn lex_escape(var l: Lex) -> Str
     let c = ch_here(l)
-    advance(l)
+    advance(var l)
     match c
         "\"" | "\\" | "/" => c
         "b"               => "\u{8}"
@@ -411,8 +411,8 @@ fn lex_unicode_escape(var l: Lex) -> Str
     let Some(cp) = lex_hex4(var l) else return ""
     if cp >= 55296 and cp <= 56319
         if ch_here(l) == "\\" and ch_at(l, l.i + 1) == "u"
-            advance(l)
-            advance(l)
+            advance(var l)
+            advance(var l)
             match lex_hex4(var l)
                 Some(low) if low >= 56320 and low <= 57343 =>
                     return str.from_char(65536 + (cp - 55296) * 1024 + (low - 56320))
@@ -430,7 +430,7 @@ fn lex_hex4(var l: Lex) -> ?Int
         match hex_value(ch_here(l))
             Some(d) =>
                 n = n * 16 + d
-                advance(l)
+                advance(var l)
             None    =>
                 lex_fail(var l, "a `\\u` escape needs four hex digits")
                 return None
@@ -449,9 +449,9 @@ fn hex_value(c: Str) -> ?Int
 fn lex_block_string(var l: Lex, line: Int, col: Int) -> Tok
     // A ladder, not a `match`: a match arm guard that builds a `Str` leaks
     // that temporary under the leak check of `novo test`.
-    advance(l)
-    advance(l)
-    advance(l)
+    advance(var l)
+    advance(var l)
+    advance(var l)
     var parts: [Str] = []
     var closed = false
     while not closed and l.fault == None
@@ -460,18 +460,18 @@ fn lex_block_string(var l: Lex, line: Int, col: Int) -> Tok
             lex_fail(var l, "a block string that runs to the end of the document")
         elif c == "\\" and ch_at(l, l.i + 1) == "\"" and ch_at(l, l.i + 2) == "\"" and ch_at(l, l.i + 3) == "\""
             parts = list.push(parts, "\"\"\"")
-            advance(l)
-            advance(l)
-            advance(l)
-            advance(l)
+            advance(var l)
+            advance(var l)
+            advance(var l)
+            advance(var l)
         elif c == "\"" and ch_at(l, l.i + 1) == "\"" and ch_at(l, l.i + 2) == "\""
-            advance(l)
-            advance(l)
-            advance(l)
+            advance(var l)
+            advance(var l)
+            advance(var l)
             closed = true
         else
             parts = list.push(parts, c)
-            advance(l)
+            advance(var l)
     Tok { kind: "string", text: block_value(str.join(parts, "")), line: line, col: col }
 
 // § 2.9.4's block string value: the common indentation comes off, and
